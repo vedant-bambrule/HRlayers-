@@ -1,0 +1,179 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+);
+
+interface Finding {
+  id: string;
+  title: string;
+  severity: "critical" | "advisory";
+  originalPhrase: string;
+  replacementPhrase: string;
+  legalContext: string;
+}
+
+const SYSTEM_PROMPT = `You are an HR compliance reviewer. You will be given the text of an HR
+document (termination letter, PIP, performance review, or disciplinary email).
+
+Find phrases that create legal risk under US employment law — age/pregnancy/disability
+discrimination (ADEA, ADA, PDA), retaliation, FMLA interference, EEOC exposure, wrongful
+termination triggers, or defamatory language.
+
+Respond with ONLY a JSON array (no markdown fences, no prose before or after) of objects
+shaped exactly like this:
+[
+  {
+    "id": "short-kebab-case-id",
+    "title": "Short label for the risk, e.g. Age Discrimination Signal",
+    "severity": "critical" | "advisory",
+    "originalPhrase": "the exact risky phrase copied from the document",
+    "replacementPhrase": "a safer rewrite of that phrase, or empty string if it should just be removed",
+    "legalContext": "one sentence naming the law/theory at risk and why"
+  }
+]
+If there is no risky language, respond with an empty array: []`;
+
+async function scanWithGemini(text: string): Promise<Finding[] | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            { role: "user", parts: [{ text: `${SYSTEM_PROMPT}\n\nDocument:\n"""${text}"""` }] },
+          ],
+          generationConfig: { temperature: 0.2 },
+        }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!raw) return null;
+    return parseFindings(raw);
+  } catch (err) {
+    console.error("Gemini scan failed:", err);
+    return null;
+  }
+}
+
+async function scanWithOpenRouter(text: string): Promise<Finding[] | null> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return null;
+
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: `Document:\n"""${text}"""` },
+        ],
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw = data?.choices?.[0]?.message?.content;
+    if (!raw) return null;
+    return parseFindings(raw);
+  } catch (err) {
+    console.error("OpenRouter scan failed:", err);
+    return null;
+  }
+}
+
+function parseFindings(raw: string): Finding[] {
+  // Models sometimes wrap JSON in ```json fences despite instructions — strip them.
+  const cleaned = raw.replace(/```json|```/g, "").trim();
+  const parsed = JSON.parse(cleaned);
+  if (!Array.isArray(parsed)) throw new Error("Model did not return an array.");
+  return parsed;
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  try {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length)
+      : null;
+    if (!token) {
+      return res.status(401).json({ error: "Missing Authorization header" });
+    }
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseAdmin.auth.getUser(token);
+    if (userError || !user) {
+      return res.status(401).json({ error: "Invalid or expired session" });
+    }
+
+    const { text } = req.body as { text?: string };
+    if (!text || !text.trim()) {
+      return res.status(400).json({ error: "No document text provided." });
+    }
+    if (text.length > 20000) {
+      return res
+        .status(400)
+        .json({ error: "Document is too long — keep it under ~20,000 characters." });
+    }
+
+    const { data: subscription, error: subError } = await supabaseAdmin
+      .from("subscriptions")
+      .select("plan, status, scans_used")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (subError || !subscription || subscription.status !== "active") {
+      return res
+        .status(403)
+        .json({ error: "No active subscription. Pick a plan to keep scanning." });
+    }
+
+    if (subscription.plan === "starter" && subscription.scans_used >= 5) {
+      return res.status(403).json({
+        error:
+          "You've used all 5 scans on the Starter plan this billing cycle. Upgrade to Professional for unlimited scans.",
+      });
+    }
+
+    let findings = await scanWithGemini(text);
+    if (findings === null) {
+      findings = await scanWithOpenRouter(text);
+    }
+    if (findings === null) {
+      return res.status(502).json({
+        error:
+          "The scan couldn't reach either AI provider. Set GEMINI_API_KEY and/or OPENROUTER_API_KEY on the server.",
+      });
+    }
+
+    await supabaseAdmin
+      .from("subscriptions")
+      .update({ scans_used: subscription.scans_used + 1 })
+      .eq("user_id", user.id);
+
+    return res.status(200).json({ findings });
+  } catch (err) {
+    console.error("scan error:", err);
+    return res.status(500).json({ error: "Unexpected server error." });
+  }
+}
