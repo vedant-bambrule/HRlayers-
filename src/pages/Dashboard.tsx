@@ -92,7 +92,7 @@ export default function Dashboard() {
         {justPaid && (
           <div className="bg-[#C5A880]/10 border border-[#C5A880]/30 rounded-xl px-4 py-3 text-sm text-[#C5A880] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            Payment received — Razorpay is confirming it. This unlocks
+            Payment received — Stripe is confirming it. This unlocks
             automatically within a minute; refresh if it's still locked.
           </div>
         )}
@@ -109,7 +109,7 @@ export default function Dashboard() {
             </h1>
             <p className="text-sm text-stone-400 max-w-sm mx-auto">
               {subscription?.status === "past_due"
-                ? "Update your payment method with Razorpay to keep scanning documents."
+                ? "Update your payment method to keep scanning documents."
                 : "Pick a plan to unlock the compliance scanner."}
             </p>
             <Link
