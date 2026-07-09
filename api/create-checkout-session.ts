@@ -101,6 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           plan,
           billing_period: period,
           status: "pending",
+          scans_used: 0,
         },
         { onConflict: "user_id" }
       );

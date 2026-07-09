@@ -17,11 +17,17 @@ export default function Auth() {
   const [checkEmail, setCheckEmail] = useState(false);
 
   const continueTo = () => {
+    if (!plan) {
+      // No plan selected means they came from a "try it free" CTA — their
+      // account already has 3 free scans from signup, so send them
+      // straight to the scanner instead of the checkout/pricing flow.
+      navigate("/dashboard");
+      return;
+    }
     const params = new URLSearchParams();
-    if (plan) params.set("plan", plan);
+    params.set("plan", plan);
     if (period) params.set("period", period);
-    const qs = params.toString();
-    navigate(`/checkout${qs ? `?${qs}` : ""}`);
+    navigate(`/checkout?${params.toString()}`);
   };
 
   const handleSubmit = async (e: FormEvent) => {

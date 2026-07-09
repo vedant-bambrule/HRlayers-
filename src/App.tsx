@@ -259,13 +259,13 @@ export default function App() {
 
                   {/* CTAs */}
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
-                    <a
-                      href="#pricing"
+                    <Link
+                      to="/auth?mode=signup"
                       className="bg-[#C5A880] hover:bg-[#b4966e] text-black text-center font-bold px-8 py-4 rounded-xl transition-all shadow-lg shadow-[#C5A880]/10 flex items-center justify-center gap-2"
                     >
                       <span>Scan Your First Draft Free</span>
                       <ArrowRight className="w-5 h-5" />
-                    </a>
+                    </Link>
                     <a
                       href="#demo"
                       className="bg-white/5 hover:bg-white/10 text-white text-center font-bold px-8 py-4 rounded-xl border border-white/10 transition-all flex items-center justify-center gap-2 shadow-sm"

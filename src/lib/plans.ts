@@ -1,4 +1,4 @@
-export type PlanId = "starter" | "professional";
+export type PlanId = "free" | "starter" | "professional";
 export type BillingPeriod = "monthly" | "annually";
 
 export interface PlanConfig {
@@ -10,6 +10,9 @@ export interface PlanConfig {
   scansPerMonth: number | "unlimited";
 }
 
+export const FREE_SCAN_LIMIT = 3;
+export const STARTER_SCAN_LIMIT = 5;
+
 // NOTE (v1 simplification): the landing page markets these as
 // "/ user / month". For the very first launch we bill a flat monthly
 // price per account rather than metering seats — that needs a quantity
@@ -17,6 +20,14 @@ export interface PlanConfig {
 // is a fast v1.1 add-on once you have paying customers. Flag this to
 // customers if they ask about multi-seat billing.
 export const PLANS: Record<PlanId, PlanConfig> = {
+  free: {
+    id: "free",
+    name: "Free",
+    tagline: "Try it before you buy it",
+    priceMonthly: 0,
+    priceAnnually: 0,
+    scansPerMonth: FREE_SCAN_LIMIT,
+  },
   starter: {
     id: "starter",
     name: "Starter",

@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabaseClient";
 
 export interface SubscriptionRow {
-  plan: "starter" | "professional";
+  plan: "free" | "starter" | "professional";
   billing_period: "monthly" | "annually";
   status: "pending" | "active" | "past_due" | "cancelled";
   current_period_end: string | null;
+  scans_used: number;
 }
 
 export function useAuth() {
@@ -32,6 +33,22 @@ export function useAuth() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  const fetchSubscription = useCallback((userId: string) => {
+    setLoadingSubscription(true);
+    return supabase
+      .from("subscriptions")
+      .select("plan, billing_period, status, current_period_end, scans_used")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("Failed to load subscription:", error.message);
+        }
+        setSubscription((data as SubscriptionRow) ?? null);
+        setLoadingSubscription(false);
+      });
+  }, []);
+
   useEffect(() => {
     if (!session?.user) {
       setSubscription(null);
@@ -43,7 +60,7 @@ export function useAuth() {
 
     supabase
       .from("subscriptions")
-      .select("plan, billing_period, status, current_period_end")
+      .select("plan, billing_period, status, current_period_end, scans_used")
       .eq("user_id", session.user.id)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -68,5 +85,7 @@ export function useAuth() {
     loadingSubscription,
     isActive: subscription?.status === "active",
     signOut: () => supabase.auth.signOut(),
+    refreshSubscription: () =>
+      session?.user ? fetchSubscription(session.user.id) : Promise.resolve(),
   };
 }

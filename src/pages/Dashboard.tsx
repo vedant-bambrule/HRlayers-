@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
+  Lock,
   Loader2,
   LogOut,
   Search,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/useAuth";
 import { supabase } from "../lib/supabaseClient";
+import { FREE_SCAN_LIMIT } from "../lib/plans";
 
 interface Finding {
   id: string;
@@ -18,19 +20,33 @@ interface Finding {
   originalPhrase: string;
   replacementPhrase: string;
   legalContext: string;
+  locked?: boolean;
 }
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const justPaid = searchParams.get("justPaid") === "1";
-  const { user, loadingSession, subscription, loadingSubscription, isActive, signOut } =
-    useAuth();
+  const {
+    user,
+    loadingSession,
+    subscription,
+    loadingSubscription,
+    isActive,
+    signOut,
+    refreshSubscription,
+  } = useAuth();
 
   const [text, setText] = useState("");
   const [scanning, setScanning] = useState(false);
   const [findings, setFindings] = useState<Finding[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const isFree = subscription?.plan === "free";
+  const freeScansLeft = isFree
+    ? Math.max(0, FREE_SCAN_LIMIT - (subscription?.scans_used ?? 0))
+    : null;
+  const freeLimitReached = isFree && freeScansLeft === 0;
 
   const handleScan = async () => {
     setError(null);
@@ -53,6 +69,7 @@ export default function Dashboard() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Scan failed.");
       setFindings(body.findings);
+      refreshSubscription();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -128,7 +145,11 @@ export default function Dashboard() {
               <p className="text-sm text-stone-400">
                 {subscription?.plan === "professional"
                   ? "Unlimited scans on your Professional plan."
-                  : "5 scans / month on your Starter plan."}
+                  : subscription?.plan === "starter"
+                  ? "5 scans / month on your Starter plan."
+                  : freeLimitReached
+                  ? "You've used all your free scans."
+                  : `${freeScansLeft} of ${FREE_SCAN_LIMIT} free scans left.`}
               </p>
             </div>
 
@@ -140,18 +161,28 @@ export default function Dashboard() {
                 placeholder="Paste a termination letter, PIP, performance review, or disciplinary email here…"
                 className="w-full bg-[#0c0c0c] border border-white/10 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A880] resize-none"
               />
-              <button
-                onClick={handleScan}
-                disabled={scanning || !text.trim()}
-                className="bg-[#C5A880] hover:bg-[#b4966e] disabled:opacity-50 text-black font-bold text-xs px-5 py-3 rounded-xl transition-all flex items-center gap-2"
-              >
-                {scanning ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Search className="w-4 h-4" />
-                )}
-                {scanning ? "Scanning…" : "Scan document"}
-              </button>
+              {freeLimitReached ? (
+                <Link
+                  to="/checkout"
+                  className="bg-[#C5A880] hover:bg-[#b4966e] text-black font-bold text-xs px-5 py-3 rounded-xl transition-all flex items-center gap-2 w-fit"
+                >
+                  <Lock className="w-4 h-4" />
+                  Upgrade to keep scanning
+                </Link>
+              ) : (
+                <button
+                  onClick={handleScan}
+                  disabled={scanning || !text.trim()}
+                  className="bg-[#C5A880] hover:bg-[#b4966e] disabled:opacity-50 text-black font-bold text-xs px-5 py-3 rounded-xl transition-all flex items-center gap-2"
+                >
+                  {scanning ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Search className="w-4 h-4" />
+                  )}
+                  {scanning ? "Scanning…" : "Scan document"}
+                </button>
+              )}
               {error && (
                 <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
                   {error}
@@ -189,10 +220,24 @@ export default function Dashboard() {
                       <p className="text-xs text-stone-400 italic">
                         "{f.originalPhrase}"
                       </p>
-                      {f.replacementPhrase && (
-                        <p className="text-xs text-emerald-400">
-                          Suggested: "{f.replacementPhrase}"
-                        </p>
+                      {f.locked ? (
+                        <Link
+                          to="/checkout"
+                          className="relative flex items-center gap-1.5 text-[10px] font-bold text-[#C5A880] w-fit"
+                        >
+                          <span className="select-none blur-[3px]">
+                            Suggested: "a safer rewrite for this risk"
+                          </span>
+                          <span className="flex items-center gap-1 bg-[#0c0c0c] border border-[#C5A880]/30 px-2 py-1 rounded-md whitespace-nowrap">
+                            <Lock className="w-3 h-3" /> Upgrade to see the fix
+                          </span>
+                        </Link>
+                      ) : (
+                        f.replacementPhrase && (
+                          <p className="text-xs text-emerald-400">
+                            Suggested: "{f.replacementPhrase}"
+                          </p>
+                        )
                       )}
                       <p className="text-xs text-stone-500">
                         {f.legalContext}

@@ -13,7 +13,11 @@ interface Finding {
   originalPhrase: string;
   replacementPhrase: string;
   legalContext: string;
+  locked?: boolean;
 }
+
+const FREE_SCAN_LIMIT = 3;
+const STARTER_SCAN_LIMIT = 5;
 
 const SYSTEM_PROMPT = `You are an HR compliance reviewer. You will be given the text of an HR
 document (termination letter, PIP, performance review, or disciplinary email).
@@ -148,7 +152,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .json({ error: "No active subscription. Pick a plan to keep scanning." });
     }
 
-    if (subscription.plan === "starter" && subscription.scans_used >= 5) {
+    if (subscription.plan === "free" && subscription.scans_used >= FREE_SCAN_LIMIT) {
+      return res.status(403).json({
+        error: `You've used all ${FREE_SCAN_LIMIT} free scans. Pick a plan to keep scanning.`,
+      });
+    }
+
+    if (subscription.plan === "starter" && subscription.scans_used >= STARTER_SCAN_LIMIT) {
       return res.status(403).json({
         error:
           "You've used all 5 scans on the Starter plan this billing cycle. Upgrade to Professional for unlimited scans.",
@@ -166,12 +176,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
+    const scansUsed = subscription.scans_used + 1;
     await supabaseAdmin
       .from("subscriptions")
-      .update({ scans_used: subscription.scans_used + 1 })
+      .update({ scans_used: scansUsed })
       .eq("user_id", user.id);
 
-    return res.status(200).json({ findings });
+    // Free tier sees that a risk was found and why, but the actual fix
+    // (the paid payoff) is stripped server-side rather than just hidden
+    // in the UI, so it can't be read out of the network response.
+    const isFree = subscription.plan === "free";
+    const responseFindings: Finding[] = findings.map((f) =>
+      isFree ? { ...f, replacementPhrase: "", locked: true } : { ...f, locked: false }
+    );
+
+    return res.status(200).json({ findings: responseFindings, scansUsed });
   } catch (err) {
     console.error("scan error:", err);
     return res.status(500).json({ error: "Unexpected server error." });
