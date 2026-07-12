@@ -260,7 +260,7 @@ export default function App() {
                   {/* CTAs */}
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
                     <Link
-                      to="/auth?mode=signup"
+                      to="/scan"
                       className="bg-[#C5A880] hover:bg-[#b4966e] text-black text-center font-bold px-8 py-4 rounded-xl transition-all shadow-lg shadow-[#C5A880]/10 flex items-center justify-center gap-2"
                     >
                       <span>Scan Your First Draft Free</span>

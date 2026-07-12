@@ -16,8 +16,20 @@ interface Finding {
   locked?: boolean;
 }
 
+const ANON_SCAN_LIMIT = 3;
 const FREE_SCAN_LIMIT = 3;
 const STARTER_SCAN_LIMIT = 5;
+
+// Vercel puts the real client IP first in x-forwarded-for (it appends
+// proxy hops after it). This is a best-effort key for anonymous rate
+// limiting, not an identity check — shared IPs (offices, NAT) share a
+// bucket, which is an acceptable tradeoff for a free-trial limit.
+function getClientIp(req: VercelRequest): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  const value = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  if (value) return value.split(",")[0].trim();
+  return req.socket?.remoteAddress || "unknown";
+}
 
 const SYSTEM_PROMPT = `You are an HR compliance reviewer. You will be given the text of an HR
 document (termination letter, PIP, performance review, or disciplinary email).
@@ -114,22 +126,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith("Bearer ")
-      ? authHeader.slice("Bearer ".length)
-      : null;
-    if (!token) {
-      return res.status(401).json({ error: "Missing Authorization header" });
-    }
-
-    const {
-      data: { user },
-      error: userError,
-    } = await supabaseAdmin.auth.getUser(token);
-    if (userError || !user) {
-      return res.status(401).json({ error: "Invalid or expired session" });
-    }
-
     const { text } = req.body as { text?: string };
     if (!text || !text.trim()) {
       return res.status(400).json({ error: "No document text provided." });
@@ -138,6 +134,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res
         .status(400)
         .json({ error: "Document is too long — keep it under ~20,000 characters." });
+    }
+
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length)
+      : null;
+
+    // No token means an anonymous visitor trying the product before
+    // signing up at all — rate-limited by IP instead of by account.
+    if (!token) {
+      return handleAnonymousScan(req, res, text);
+    }
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabaseAdmin.auth.getUser(token);
+    if (userError || !user) {
+      return res.status(401).json({ error: "Invalid or expired session" });
     }
 
     const { data: subscription, error: subError } = await supabaseAdmin
@@ -165,10 +180,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    let findings = await scanWithGemini(text);
-    if (findings === null) {
-      findings = await scanWithOpenRouter(text);
-    }
+    const findings = await runScan(text);
     if (findings === null) {
       return res.status(502).json({
         error:
@@ -195,4 +207,55 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error("scan error:", err);
     return res.status(500).json({ error: "Unexpected server error." });
   }
+}
+
+async function runScan(text: string): Promise<Finding[] | null> {
+  const fromGemini = await scanWithGemini(text);
+  if (fromGemini !== null) return fromGemini;
+  return scanWithOpenRouter(text);
+}
+
+async function handleAnonymousScan(
+  req: VercelRequest,
+  res: VercelResponse,
+  text: string
+) {
+  const ip = getClientIp(req);
+
+  const { data: usage } = await supabaseAdmin
+    .from("anon_scan_usage")
+    .select("scans_used")
+    .eq("ip_address", ip)
+    .maybeSingle();
+
+  const scansUsedSoFar = usage?.scans_used ?? 0;
+  if (scansUsedSoFar >= ANON_SCAN_LIMIT) {
+    return res.status(403).json({
+      error: `You've used your ${ANON_SCAN_LIMIT} free scans. Sign up free for ${FREE_SCAN_LIMIT} more.`,
+      requiresSignup: true,
+    });
+  }
+
+  const findings = await runScan(text);
+  if (findings === null) {
+    return res.status(502).json({
+      error:
+        "The scan couldn't reach either AI provider. Set GEMINI_API_KEY and/or OPENROUTER_API_KEY on the server.",
+    });
+  }
+
+  const scansUsed = scansUsedSoFar + 1;
+  await supabaseAdmin
+    .from("anon_scan_usage")
+    .upsert({ ip_address: ip, scans_used: scansUsed }, { onConflict: "ip_address" });
+
+  // Same server-side redaction as the signed-in free tier: the fix
+  // itself is the paid payoff, so it never leaves the server.
+  const responseFindings: Finding[] = findings.map((f) => ({
+    ...f,
+    replacementPhrase: "",
+    locked: true,
+  }));
+
+  return res.status(200).json({ findings: responseFindings, scansUsed });
 }
