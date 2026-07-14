@@ -4,11 +4,10 @@
 create table if not exists public.subscriptions (
   user_id uuid primary key references auth.users(id) on delete cascade,
   email text not null,
-  plan text not null check (plan in ('starter', 'professional')),
+  plan text not null check (plan in ('free', 'starter', 'professional')),
   billing_period text not null default 'monthly' check (billing_period in ('monthly', 'annually')),
   status text not null default 'pending' check (status in ('pending', 'active', 'past_due', 'cancelled')),
-  stripe_customer_id text,
-  stripe_subscription_id text unique,
+  paypal_subscription_id text unique,
   current_period_end timestamptz,
   scans_used int not null default 0,
   created_at timestamptz not null default now(),
@@ -36,9 +35,43 @@ begin
   new.updated_at = now();
   return new;
 end;
-$$ language plpgsql;
+$$ language plpgsql set search_path = public;
 
 drop trigger if exists set_subscriptions_updated_at on public.subscriptions;
 create trigger set_subscriptions_updated_at
   before update on public.subscriptions
+  for each row execute function public.set_updated_at();
+
+-- Every new signup gets a free-tier subscription row automatically, so
+-- they can use their free scans without ever touching PayPal checkout.
+create or replace function public.handle_new_user()
+returns trigger as $$
+begin
+  insert into public.subscriptions (user_id, email, plan, billing_period, status)
+  values (new.id, new.email, 'free', 'monthly', 'active')
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$ language plpgsql security definer set search_path = public;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Rate-limits anonymous (pre-signup) scans by IP address. Only the
+-- service role can read/write this — no RLS policies are defined, so
+-- anon/authenticated roles have zero direct access.
+create table if not exists public.anon_scan_usage (
+  ip_address text primary key,
+  scans_used int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.anon_scan_usage enable row level security;
+
+drop trigger if exists set_anon_scan_usage_updated_at on public.anon_scan_usage;
+create trigger set_anon_scan_usage_updated_at
+  before update on public.anon_scan_usage
   for each row execute function public.set_updated_at();

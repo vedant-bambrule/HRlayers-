@@ -1,7 +1,7 @@
 # Inhouse — Setup Guide (do this once, ~45–60 min total)
 
 This repo now has: landing page (unchanged) → sign up/log in → pay via
-Stripe → dashboard unlocks automatically → Stripe auto-renews monthly
+PayPal → dashboard unlocks automatically → PayPal auto-renews monthly
 or annually → webhook keeps access in sync (deactivates on failed payment
 or cancellation, re-activates on renewal).
 
@@ -22,24 +22,23 @@ click.
 3. **SQL Editor → New query** → paste the entire contents of `supabase/schema.sql` from this repo → Run.
 4. Optional but recommended for launch speed: **Authentication → Providers → Email** → turn OFF "Confirm email" so people can pay immediately after signing up instead of waiting on a confirmation email. You can turn this back on later once you have transactional email set up.
 
-## 2. Stripe (payments) — ~15 min
+## 2. PayPal (payments) — ~15 min
 
-1. You said Stripe's already connected — good, that's the hardest part often done. Go to **dashboard.stripe.com**.
-2. **Developers → API keys** → copy the **Secret key** → this is `STRIPE_SECRET_KEY`. (Use the one under "Test mode" first to try the whole flow risk-free, switch to the live key when you're ready to take real payments.)
-3. **Product catalog → Add product.** Create one product ("Inhouse Starter") with two recurring **prices** on it — monthly and yearly — then repeat for "Inhouse Professional". 4 prices total:
-   | Product | Price | Billing |
+1. Go to **developer.paypal.com → Apps & Credentials**. Requires a PayPal Business account.
+2. Pick **Sandbox** to test with fake money first, or **Live** when you're ready for real payments. Create an app if you don't have one, then copy its **Client ID** and **Secret** → `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`. Set `PAYPAL_ENV` to `live` only when using Live credentials — leave it blank/anything else for Sandbox.
+3. Create one **Catalog Product** per tier ("Inhouse Starter", "Inhouse Professional") via the REST API (`POST /v1/catalogs/products`), then one **Billing Plan** per product per billing period — 4 plans total:
+   | Product | Plan price | Billing |
    |---|---|---|
-   | Inhouse Starter | $59/mo | Monthly |
-   | Inhouse Starter | $49/mo, billed yearly | Yearly |
-   | Inhouse Professional | $189/mo | Monthly |
-   | Inhouse Professional | $149/mo, billed yearly | Yearly |
+   | Inhouse Starter | $59.00 | Monthly |
+   | Inhouse Starter | $588.00 | Yearly ($49/mo equivalent) |
+   | Inhouse Professional | $189.00 | Monthly |
+   | Inhouse Professional | $1788.00 | Yearly ($149/mo equivalent) |
 
-   Stripe is USD-native, so your landing page pricing works as-is — no currency workaround needed like Razorpay required. Copy each price's `price_id` (starts with `price_...`) into the matching `STRIPE_PRICE_*` env var.
-4. **Developers → Webhooks → Add endpoint:**
-   - URL: `https://YOUR-VERCEL-DOMAIN/api/stripe-webhook`
-   - Events to send: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`
-   - After creating it, copy the **Signing secret** → this is `STRIPE_WEBHOOK_SECRET`.
-5. If you're testing locally before deploying: `stripe listen --forward-to localhost:3000/api/stripe-webhook` (Stripe CLI) gives you a temporary webhook secret for local testing.
+   Copy each plan's `id` (starts with `P-...`) into the matching `PAYPAL_PLAN_*` env var.
+4. Register a webhook (`POST /v1/notifications/webhooks`):
+   - URL: `https://YOUR-VERCEL-DOMAIN/api/paypal-webhook`
+   - Events to send: `BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`, `PAYMENT.SALE.DENIED`, `BILLING.SUBSCRIPTION.SUSPENDED`, `BILLING.SUBSCRIPTION.CANCELLED`, `BILLING.SUBSCRIPTION.EXPIRED`
+   - Copy the returned webhook `id` → `PAYPAL_WEBHOOK_ID`. Unlike Stripe, PayPal doesn't hand you a signing secret — the webhook handler verifies each delivery by calling PayPal's `verify-webhook-signature` API with this id.
 
 ## 3. AI scanning key — ~5 min
 
@@ -67,11 +66,11 @@ click.
 Visitor lands on "/" → clicks "Get Started" on a plan
         → redirected to /auth (sign up or log in)
         → redirected to /checkout (confirms plan + price)
-        → clicks "Pay with Stripe" → redirected to Stripe's hosted checkout
-        → pays → Stripe charges the card and calls our webhook
+        → clicks "Pay with PayPal" → redirected to PayPal's hosted approval page
+        → approves → PayPal charges the card/balance and calls our webhook
         → webhook marks their subscription "active" in Supabase
         → they land on /dashboard → scanner is unlocked, no manual step from you
-        → next month, Stripe auto-charges again → webhook keeps it active
+        → next month, PayPal auto-charges again → webhook keeps it active
         → if a renewal fails, webhook marks it "past_due" → dashboard shows
           "update payment method" instead of the tool, and (if Resend is
           configured) they get an email saying so
@@ -82,5 +81,5 @@ tracking who paid — Supabase + the webhook is the single source of truth.
 
 ## Known v1 shortcuts (fine for launch day, revisit once you have customers)
 
-- **Seat-based pricing isn't wired up yet.** Plans currently bill one flat price per account rather than "$X / user" — the landing page still says "/ user / month" for marketing, but checkout charges the base price regardless of team size. Fine for solo HR managers; for a multi-seat Team account you'd currently need a manual chat + a Stripe quantity tweak until seat metering is built.
+- **Seat-based pricing isn't wired up yet.** Plans currently bill one flat price per account rather than "$X / user" — the landing page still says "/ user / month" for marketing, but checkout charges the base price regardless of team size. Fine for solo HR managers; for a multi-seat Team account you'd currently need a manual chat + a new PayPal plan until seat metering is built.
 - **Enterprise tier stays "Contact Sales"** (the lead-capture form already on the landing page) — no self-serve checkout for that tier, which matches how enterprise deals usually close anyway.

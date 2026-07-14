@@ -16,7 +16,7 @@ export const STARTER_SCAN_LIMIT = 5;
 // NOTE (v1 simplification): the landing page markets these as
 // "/ user / month". For the very first launch we bill a flat monthly
 // price per account rather than metering seats — that needs a quantity
-// field wired through Stripe + a seat counter in the dashboard, which
+// field wired through PayPal + a seat counter in the dashboard, which
 // is a fast v1.1 add-on once you have paying customers. Flag this to
 // customers if they ask about multi-seat billing.
 export const PLANS: Record<PlanId, PlanConfig> = {

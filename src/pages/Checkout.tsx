@@ -36,7 +36,7 @@ export default function Checkout() {
       } = await supabase.auth.getSession();
       if (!session) throw new Error("Please log in again.");
 
-      const res = await fetch("/api/create-checkout-session", {
+      const res = await fetch("/api/create-paypal-subscription", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -52,10 +52,10 @@ export default function Checkout() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Could not start checkout.");
 
-      // Stripe Checkout is a hosted page — just send them there. Stripe
-      // confirms the charge to our webhook asynchronously; that's the
+      // PayPal's approval page is hosted — just send them there. The
+      // webhook confirms the subscription asynchronously; that's the
       // source of truth for activation, not anything on this page.
-      window.location.href = body.checkoutUrl;
+      window.location.href = body.approveUrl;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setBusy(false);
@@ -107,7 +107,7 @@ export default function Checkout() {
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#C5A880] shrink-0" />
-              <span>Auto-renews {period} via Stripe — cancel anytime</span>
+              <span>Auto-renews {period} via PayPal — cancel anytime</span>
             </div>
           </div>
 
@@ -123,7 +123,7 @@ export default function Checkout() {
             className="w-full bg-[#C5A880] hover:bg-[#b4966e] disabled:opacity-60 text-black font-bold text-sm py-3 rounded-xl transition-all flex items-center justify-center gap-2"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            Pay with Stripe
+            Pay with PayPal
           </button>
 
           <p className="text-center text-[10px] text-stone-600">

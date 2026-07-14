@@ -109,7 +109,7 @@ export default function Dashboard() {
         {justPaid && (
           <div className="bg-[#C5A880]/10 border border-[#C5A880]/30 rounded-xl px-4 py-3 text-sm text-[#C5A880] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            Payment received — Stripe is confirming it. This unlocks
+            Payment received — PayPal is confirming it. This unlocks
             automatically within a minute; refresh if it's still locked.
           </div>
         )}
