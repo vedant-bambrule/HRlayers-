@@ -64,41 +64,41 @@ export default function Checkout() {
 
   if (loadingSession || !user) {
     return (
-      <div className="min-h-screen bg-[#0c0c0c] flex items-center justify-center">
-        <Loader2 className="w-6 h-6 text-[#C5A880] animate-spin" />
+      <div className="min-h-screen bg-[#F0F3EE] flex items-center justify-center">
+        <Loader2 className="w-6 h-6 text-[#367653] animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-stone-100 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-[#F0F3EE] text-[#183225] flex items-center justify-center px-4">
       <div className="w-full max-w-md space-y-6">
         <Link to="/" className="flex items-center gap-2 justify-center">
-          <Shield className="w-6 h-6 text-[#C5A880]" />
-          <span className="font-display font-bold text-lg">Inhouse</span>
+          <Shield className="w-6 h-6 text-[#367653]" />
+          <span className="font-display font-bold text-lg">HRlayers</span>
         </Link>
 
-        <div className="bg-[#121212] border border-white/5 rounded-2xl p-6 space-y-6">
+        <div className="bg-[#FFFFFF] border border-[#DFE6DD] rounded-2xl p-6 space-y-6">
           <div>
-            <p className="text-xs uppercase tracking-widest text-[#C5A880] font-mono font-bold">
+            <p className="text-xs uppercase tracking-widest text-[#367653] font-mono font-bold">
               Confirm your plan
             </p>
             <h1 className="font-display font-bold text-2xl mt-1">
               {plan.name}
             </h1>
-            <p className="text-sm text-stone-400">{plan.tagline}</p>
+            <p className="text-sm text-[#617468]">{plan.tagline}</p>
           </div>
 
           <div className="flex items-baseline gap-1">
             <span className="text-4xl font-display font-bold">${price}</span>
-            <span className="text-xs text-stone-500">
+            <span className="text-xs text-[#738178]">
               / month, billed {period}
             </span>
           </div>
 
-          <div className="space-y-2 text-xs text-stone-300 border-t border-white/5 pt-4">
+          <div className="space-y-2 text-xs text-[#455A4B] border-t border-[#DFE6DD] pt-4">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#C5A880] shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-[#367653] shrink-0" />
               <span>
                 {plan.scansPerMonth === "unlimited"
                   ? "Unlimited compliance scans"
@@ -106,13 +106,13 @@ export default function Checkout() {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#C5A880] shrink-0" />
-              <span>Auto-renews {period} via PayPal — cancel anytime</span>
+              <CheckCircle2 className="w-4 h-4 text-[#367653] shrink-0" />
+              <span>Renews through PayPal. Manage or cancel it in your PayPal account.</span>
             </div>
           </div>
 
           {error && (
-            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
               {error}
             </p>
           )}
@@ -120,13 +120,13 @@ export default function Checkout() {
           <button
             onClick={handlePay}
             disabled={busy}
-            className="w-full bg-[#C5A880] hover:bg-[#b4966e] disabled:opacity-60 text-black font-bold text-sm py-3 rounded-xl transition-all flex items-center justify-center gap-2"
+            className="w-full bg-[#367653] hover:bg-[#2B6244] disabled:opacity-60 text-white font-bold text-sm py-3 rounded-xl transition-all flex items-center justify-center gap-2"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             Pay with PayPal
           </button>
 
-          <p className="text-center text-[10px] text-stone-600">
+          <p className="text-center text-[10px] text-[#849188]">
             Signed in as {user.email}
           </p>
         </div>

@@ -31,26 +31,23 @@ function getClientIp(req: VercelRequest): string {
   return req.socket?.remoteAddress || "unknown";
 }
 
-const SYSTEM_PROMPT = `You are an HR compliance reviewer. You will be given the text of an HR
-document (termination letter, PIP, performance review, or disciplinary email).
+const SYSTEM_PROMPT = `You are an AI-assisted writing reviewer for HR document drafts. You are not a lawyer and cannot determine legal compliance.
 
-Find phrases that create legal risk under US employment law — age/pregnancy/disability
-discrimination (ADEA, ADA, PDA), retaliation, FMLA interference, EEOC exposure, wrongful
-termination triggers, or defamatory language.
+Flag wording that may deserve a qualified person's attention. Do not decide employment outcomes, label text a proven violation, predict a lawsuit, or claim a document is legally safe. Do not infer a jurisdiction, protected activity, policy, or facts that the text does not provide. Do not invent dates, names, metrics, or procedures in a rewrite. If context is missing, say what should be verified by a human. Only name a law when you are reasonably confident; frame it as a possible issue to check, not a conclusion.
 
 Respond with ONLY a JSON array (no markdown fences, no prose before or after) of objects
 shaped exactly like this:
 [
   {
     "id": "short-kebab-case-id",
-    "title": "Short label for the risk, e.g. Age Discrimination Signal",
+    "title": "Short label for the wording to review",
     "severity": "critical" | "advisory",
-    "originalPhrase": "the exact risky phrase copied from the document",
-    "replacementPhrase": "a safer rewrite of that phrase, or empty string if it should just be removed",
-    "legalContext": "one sentence naming the law/theory at risk and why"
+    "originalPhrase": "the exact phrase copied from the document",
+    "replacementPhrase": "a clearer alternative that preserves only supplied facts, or an empty string",
+    "legalContext": "one sentence describing a possible concern and what a human should verify"
   }
 ]
-If there is no risky language, respond with an empty array: []`;
+If there is no wording that merits attention, respond with an empty array: []`;
 
 async function scanWithGemini(text: string): Promise<Finding[] | null> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -117,7 +114,31 @@ function parseFindings(raw: string): Finding[] {
   const cleaned = raw.replace(/```json|```/g, "").trim();
   const parsed = JSON.parse(cleaned);
   if (!Array.isArray(parsed)) throw new Error("Model did not return an array.");
-  return parsed;
+
+  return parsed.slice(0, 20).map((item, index) => {
+    if (!item || typeof item !== "object") {
+      throw new Error("Model returned an invalid finding.");
+    }
+
+    const finding = item as Partial<Finding>;
+    if (
+      typeof finding.originalPhrase !== "string" ||
+      !finding.originalPhrase.trim() ||
+      typeof finding.title !== "string" ||
+      typeof finding.legalContext !== "string"
+    ) {
+      throw new Error("Model returned an incomplete finding.");
+    }
+
+    return {
+      id: typeof finding.id === "string" ? finding.id.slice(0, 80) : "finding-" + (index + 1),
+      title: finding.title.slice(0, 160),
+      severity: finding.severity === "critical" ? "critical" as const : "advisory" as const,
+      originalPhrase: finding.originalPhrase.slice(0, 2000),
+      replacementPhrase: typeof finding.replacementPhrase === "string" ? finding.replacementPhrase.slice(0, 2000) : "",
+      legalContext: finding.legalContext.slice(0, 1000),
+    };
+  });
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

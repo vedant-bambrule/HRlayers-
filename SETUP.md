@@ -1,9 +1,8 @@
-# Inhouse — Setup Guide (do this once, ~45–60 min total)
+# HRlayers setup guide
 
-This repo now has: landing page (unchanged) → sign up/log in → pay via
-PayPal → dashboard unlocks automatically → PayPal auto-renews monthly
-or annually → webhook keeps access in sync (deactivates on failed payment
-or cancellation, re-activates on renewal).
+The app includes a landing page, a pasted-text scanner, sign up/log in,
+PayPal subscriptions, a dashboard, and webhook-driven subscription updates.
+These connected flows require the external service setup below.
 
 I can't create accounts or enter payment/API credentials for you — that
 part has to happen in your own browser, logged into your own accounts.
@@ -26,13 +25,13 @@ click.
 
 1. Go to **developer.paypal.com → Apps & Credentials**. Requires a PayPal Business account.
 2. Pick **Sandbox** to test with fake money first, or **Live** when you're ready for real payments. Create an app if you don't have one, then copy its **Client ID** and **Secret** → `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`. Set `PAYPAL_ENV` to `live` only when using Live credentials — leave it blank/anything else for Sandbox.
-3. Create one **Catalog Product** per tier ("Inhouse Starter", "Inhouse Professional") via the REST API (`POST /v1/catalogs/products`), then one **Billing Plan** per product per billing period — 4 plans total:
+3. Create one **Catalog Product** per tier ("HRlayers Starter", "HRlayers Professional") via the REST API (`POST /v1/catalogs/products`), then one **Billing Plan** per product per billing period — 4 plans total:
    | Product | Plan price | Billing |
    |---|---|---|
-   | Inhouse Starter | $59.00 | Monthly |
-   | Inhouse Starter | $588.00 | Yearly ($49/mo equivalent) |
-   | Inhouse Professional | $189.00 | Monthly |
-   | Inhouse Professional | $1788.00 | Yearly ($149/mo equivalent) |
+   | HRlayers Starter | $19.00 | Monthly |
+   | HRlayers Starter | $190.00 | Yearly ($15.83/mo equivalent) |
+   | HRlayers Professional | $69.00 | Monthly |
+   | HRlayers Professional | $690.00 | Yearly ($57.50/mo equivalent) |
 
    Copy each plan's `id` (starts with `P-...`) into the matching `PAYPAL_PLAN_*` env var.
 4. Register a webhook (`POST /v1/notifications/webhooks`):
@@ -56,7 +55,7 @@ click.
 1. Push this repo to GitHub, then **Vercel → New Project → import it** (or if already deployed: your existing project → **Settings → Environment Variables**).
 2. Add every variable from `.env.example` with the real values you just collected.
 3. Redeploy.
-4. Also create a local `.env` file (copy `.env.example` → `.env`, fill in the same values) if you want to test with `npm run dev` before pushing.
+4. For local development, copy .env.example to .env.local, set the values for each service you want to test, then run npm run dev. This starts the local API handlers and the Vite app together. Missing credentials leave that flow unavailable.
 
 ---
 
@@ -76,10 +75,10 @@ Visitor lands on "/" → clicks "Get Started" on a plan
           configured) they get an email saying so
 ```
 
-No ZIP files to send, no manual "here's your login" emails, no spreadsheet
-tracking who paid — Supabase + the webhook is the single source of truth.
+Subscription status and scan access are stored in Supabase. PayPal webhooks
+update that status after payment, renewal, failure, or cancellation.
 
 ## Known v1 shortcuts (fine for launch day, revisit once you have customers)
 
-- **Seat-based pricing isn't wired up yet.** Plans currently bill one flat price per account rather than "$X / user" — the landing page still says "/ user / month" for marketing, but checkout charges the base price regardless of team size. Fine for solo HR managers; for a multi-seat Team account you'd currently need a manual chat + a new PayPal plan until seat metering is built.
-- **Enterprise tier stays "Contact Sales"** (the lead-capture form already on the landing page) — no self-serve checkout for that tier, which matches how enterprise deals usually close anyway.
+- **Pricing is per account, not per seat.** The monthly price is a flat account subscription in this version; do not describe it as per-user pricing.
+- **No in-app billing controls yet.** Customers manage or cancel subscriptions through PayPal; add an in-app cancel/manage route before positioning billing as fully self-service.

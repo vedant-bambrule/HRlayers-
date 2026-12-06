@@ -1,6 +1,10 @@
 {
-  "name": "Inhouse HR Compliance",
-  "description": "High-converting landing page and developer handoff blueprint for Inhouse, the AI review layer for HR memos and workplace investigations.",
+  "name": "HRlayers",
+  "description": "AI-assisted first-pass review for pasted HR document drafts. Human review stays in control.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "SUPABASE_AUTH",
+    "AI_DOCUMENT_REVIEW",
+    "PAYPAL_SUBSCRIPTIONS"
+  ]
 }

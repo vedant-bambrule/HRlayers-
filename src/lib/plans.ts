@@ -13,12 +13,7 @@ export interface PlanConfig {
 export const FREE_SCAN_LIMIT = 3;
 export const STARTER_SCAN_LIMIT = 5;
 
-// NOTE (v1 simplification): the landing page markets these as
-// "/ user / month". For the very first launch we bill a flat monthly
-// price per account rather than metering seats — that needs a quantity
-// field wired through PayPal + a seat counter in the dashboard, which
-// is a fast v1.1 add-on once you have paying customers. Flag this to
-// customers if they ask about multi-seat billing.
+// Pricing is flat per account; there is no seat metering in this version.
 export const PLANS: Record<PlanId, PlanConfig> = {
   free: {
     id: "free",
@@ -32,16 +27,16 @@ export const PLANS: Record<PlanId, PlanConfig> = {
     id: "starter",
     name: "Starter",
     tagline: "Best for HR teams of one & startups",
-    priceMonthly: 59,
-    priceAnnually: 49,
+    priceMonthly: 19,
+    priceAnnually: 15.83,
     scansPerMonth: 5,
   },
   professional: {
     id: "professional",
     name: "Professional",
     tagline: "Best for mid-market HR teams",
-    priceMonthly: 189,
-    priceAnnually: 149,
+    priceMonthly: 69,
+    priceAnnually: 57.5,
     scansPerMonth: "unlimited",
   },
 };

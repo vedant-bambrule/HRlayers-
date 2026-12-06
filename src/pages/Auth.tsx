@@ -71,17 +71,17 @@ export default function Auth() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0c0c0c] text-stone-100 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-[#F0F3EE] text-[#183225] flex items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-8">
         <Link to="/" className="flex items-center gap-2 justify-center">
-          <Shield className="w-6 h-6 text-[#C5A880]" />
-          <span className="font-display font-bold text-lg">Inhouse</span>
+          <Shield className="w-6 h-6 text-[#367653]" />
+          <span className="font-display font-bold text-lg">HRlayers</span>
         </Link>
 
         {checkEmail ? (
-          <div className="bg-[#121212] border border-white/5 rounded-2xl p-6 text-center space-y-2">
+          <div className="bg-[#FFFFFF] border border-[#DFE6DD] rounded-2xl p-6 text-center space-y-2">
             <p className="font-semibold">Check your inbox</p>
-            <p className="text-sm text-stone-400">
+            <p className="text-sm text-[#617468]">
               We sent a confirmation link to <strong>{email}</strong>. Click
               it, then come back and log in.
             </p>
@@ -89,7 +89,7 @@ export default function Auth() {
               to={`/auth?mode=login${plan ? `&plan=${plan}` : ""}${
                 period ? `&period=${period}` : ""
               }`}
-              className="inline-block text-[#C5A880] text-sm font-semibold pt-2"
+              className="inline-block text-[#367653] text-sm font-semibold pt-2"
             >
               Back to login
             </Link>
@@ -97,15 +97,15 @@ export default function Auth() {
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="bg-[#121212] border border-white/5 rounded-2xl p-6 space-y-4"
+            className="bg-[#FFFFFF] border border-[#DFE6DD] rounded-2xl p-6 space-y-4"
           >
             <h1 className="font-display font-bold text-xl text-center">
               {mode === "signup" ? "Create your account" : "Welcome back"}
             </h1>
             {plan && (
-              <p className="text-center text-xs text-stone-400">
+              <p className="text-center text-xs text-[#617468]">
                 Continuing to checkout for the{" "}
-                <span className="text-[#C5A880] font-semibold capitalize">
+                <span className="text-[#367653] font-semibold capitalize">
                   {plan}
                 </span>{" "}
                 plan
@@ -113,7 +113,7 @@ export default function Auth() {
             )}
 
             <div className="space-y-1">
-              <label className="text-xs text-stone-400 font-medium">
+              <label className="text-xs text-[#617468] font-medium">
                 Work email
               </label>
               <input
@@ -121,13 +121,13 @@ export default function Auth() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#0c0c0c] border border-white/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A880]"
+                className="w-full bg-[#F0F3EE] border border-[#D5E0D4] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#367653]"
                 placeholder="you@company.com"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-stone-400 font-medium">
+              <label className="text-xs text-[#617468] font-medium">
                 Password
               </label>
               <input
@@ -136,13 +136,13 @@ export default function Auth() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-[#0c0c0c] border border-white/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A880]"
+                className="w-full bg-[#F0F3EE] border border-[#D5E0D4] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#367653]"
                 placeholder="At least 6 characters"
               />
             </div>
 
             {error && (
-              <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                 {error}
               </p>
             )}
@@ -150,13 +150,13 @@ export default function Auth() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full bg-[#C5A880] hover:bg-[#b4966e] disabled:opacity-60 text-black font-bold text-sm py-3 rounded-xl transition-all flex items-center justify-center gap-2"
+              className="w-full bg-[#367653] hover:bg-[#2B6244] disabled:opacity-60 text-white font-bold text-sm py-3 rounded-xl transition-all flex items-center justify-center gap-2"
             >
               {busy && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === "signup" ? "Create account" : "Log in"}
             </button>
 
-            <p className="text-center text-xs text-stone-500">
+            <p className="text-center text-xs text-[#738178]">
               {mode === "signup" ? (
                 <>
                   Already have an account?{" "}
@@ -164,7 +164,7 @@ export default function Auth() {
                     to={`/auth?mode=login${plan ? `&plan=${plan}` : ""}${
                       period ? `&period=${period}` : ""
                     }`}
-                    className="text-[#C5A880] font-semibold"
+                    className="text-[#367653] font-semibold"
                   >
                     Log in
                   </Link>
@@ -176,7 +176,7 @@ export default function Auth() {
                     to={`/auth?mode=signup${plan ? `&plan=${plan}` : ""}${
                       period ? `&period=${period}` : ""
                     }`}
-                    className="text-[#C5A880] font-semibold"
+                    className="text-[#367653] font-semibold"
                   >
                     Sign up
                   </Link>

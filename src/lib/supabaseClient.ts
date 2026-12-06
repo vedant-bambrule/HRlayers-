@@ -10,7 +10,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
   // render even before Supabase is configured. Auth/checkout pages will
   // show a clear error instead.
   console.warn(
-    "[Inhouse] Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY. " +
+    "[HRlayers] Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY. " +
       "Auth and payments will not work until these are set (see .env.example)."
   );
 }
